@@ -967,6 +967,9 @@ struct AppSettings: Hashable, Sendable {
     var appearance: AppAppearanceMode = .system
     var oledAmbientGlow: Bool = true
     var shortVideoScale: VideoScaleOption = .fitCenter
+    /// Picture rotation and mirror for this device's player; kept by the app, not the core.
+    var videoRotation: VideoRotation = .normal
+    var videoMirror: VideoMirror = .none
     /// The swipe feed leaves out the author, date and title, its right rail staying (#1673). Kept by the app, not the core.
     var hidesShortCaption: Bool = false
     /// 红果隐藏进度条: no progress bar over a drama but while it is paused (#1711). Kept by the app, not the core.

@@ -6,6 +6,7 @@ import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -43,7 +44,8 @@ fun PlayerSurface(pb: PlaybackController, modifier: Modifier = Modifier) {
     val mstar = remember { legacyMstar }
     // Legacy Amlogic needs the direct video surface for Hongguo HEVC only (#734).
     val texture = shouldUseTextureViewForTv() && !mstar && !pb.session.needsLegacyHevcWorkaround
-    key(texture) { VideoOutput(pb, modifier, texture) }
+    val orientation by VideoOrientationStore.remember()
+    key(texture) { VideoOutput(pb, modifier.videoOrientation(orientation), texture) }
 }
 
 @Composable

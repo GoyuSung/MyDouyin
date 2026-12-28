@@ -18,20 +18,26 @@ import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import dev.margbug.mydouyin.tv.ui.theme.TvIcons
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -66,6 +72,7 @@ import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -76,8 +83,10 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
@@ -91,6 +100,7 @@ import dev.margbug.mydouyin.tv.core.TapToPause
 import dev.margbug.mydouyin.tv.core.VideoScaleMode
 import dev.margbug.mydouyin.tv.ui.DeviceStatus
 import dev.margbug.mydouyin.tv.ui.LocalInMultiWindow
+import dev.margbug.mydouyin.tv.ui.ScaledPopup
 import dev.margbug.mydouyin.tv.ui.rememberDeviceStatus
 import dev.margbug.mydouyin.tv.ui.TouchScreenOrientation
 import dev.margbug.mydouyin.tv.ui.formatTime
@@ -216,6 +226,7 @@ internal fun TouchPlayerSurface(
 ) {
     val targetResizeMode = scale.playerResizeMode()
     val targetScaling = scale.videoScalingMode()
+    val orientation by VideoOrientationStore.remember()
     AndroidView(
         factory = { context -> PlayerView(context).apply {
             useController = false
@@ -224,7 +235,7 @@ internal fun TouchPlayerSurface(
             setKeepContentOnPlayerReset(keepContentOnReset)
             setEnableComposeSurfaceSyncWorkaround(true)
         } },
-        modifier = modifier,
+        modifier = modifier.videoOrientation(orientation),
         onRelease = { it.player = null },
         update = { view ->
             if (view.resizeMode != targetResizeMode) view.resizeMode = targetResizeMode
@@ -346,8 +357,11 @@ internal fun TouchPlayerHeader(
     onBack: () -> Unit,
 ) {
     val activity = LocalActivity.current
+    val context = LocalContext.current
     val config = LocalConfiguration.current
     val multiWindow = LocalInMultiWindow.current
+    val orientation by VideoOrientationStore.remember()
+    var orientationMenuOpen by remember { mutableStateOf(false) }
     TouchPlayerOrientation(pb, autoLandscape, orientationPref, staysLandscape)
     val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
     if (!visible) {
@@ -382,6 +396,49 @@ internal fun TouchPlayerHeader(
                 playerStatusText(rememberDeviceStatus()), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                 color = Color.White, maxLines = 1, modifier = Modifier.testTag(PLAYER_STATUS_TAG),
             )
+        }
+        Box {
+            HeaderChip(if (orientation.isDefault) "方向" else "方向 ·") { orientationMenuOpen = true }
+            if (orientationMenuOpen) {
+                ScaledPopup(
+                    Alignment.TopEnd, IntOffset(0, 8),
+                    { orientationMenuOpen = false }, PopupProperties(focusable = true),
+                ) {
+                    val accent = LocalAccent.current
+                    Column(
+                        Modifier.width(IntrinsicSize.Max).heightIn(max = 320.dp)
+                            .clip(RoundedCornerShape(12.dp)).background(Color(0xF01C1C1E))
+                            .verticalScroll(rememberScrollState()).padding(vertical = 4.dp),
+                    ) {
+                        VideoRotation.entries.forEach { rotation ->
+                            Text(
+                                if (orientation.rotation == rotation) "✓ ${rotation.label}" else rotation.label,
+                                Modifier.fillMaxWidth()
+                                    .clickable(role = Role.Button) {
+                                        VideoOrientationStore.set(context, orientation.copy(rotation = rotation))
+                                        orientationMenuOpen = false
+                                    }
+                                    .padding(horizontal = 22.dp, vertical = 10.dp),
+                                color = if (orientation.rotation == rotation) accent else Color.White,
+                                maxLines = 1,
+                            )
+                        }
+                        VideoMirror.entries.forEach { mirror ->
+                            Text(
+                                if (orientation.mirror == mirror) "✓ ${mirror.label}" else mirror.label,
+                                Modifier.fillMaxWidth()
+                                    .clickable(role = Role.Button) {
+                                        VideoOrientationStore.set(context, orientation.copy(mirror = mirror))
+                                        orientationMenuOpen = false
+                                    }
+                                    .padding(horizontal = 22.dp, vertical = 10.dp),
+                                color = if (orientation.mirror == mirror) accent else Color.White,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
         }
         if (onPip != null && !multiWindow) PipButton(onPip)
         if (multiWindow) {

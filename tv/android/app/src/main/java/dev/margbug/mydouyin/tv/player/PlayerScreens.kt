@@ -638,7 +638,10 @@ fun LongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
                 if (audio == null) {
                     val scale = if (state.live) VideoScaleMode.FIT_CENTER else vm.tvLongVideoScale
                     val alignment = if (scale == VideoScaleMode.FIT_TOP) Alignment.TopCenter else Alignment.Center
-                    val video = tvVideoSurfaceSize(maxWidth, maxHeight, pb.videoAspect, scale)
+                    val orientation by VideoOrientationStore.remember()
+                    val aspect = pb.videoAspect
+                    val orientedAspect = if (orientation.rotation.swapsDimensions) 1f / aspect else aspect
+                    val video = tvVideoSurfaceSize(maxWidth, maxHeight, orientedAspect, scale)
                     PlayerSurface(pb, Modifier.align(alignment).requiredSize(video))
                     // size, not requiredSize: a cropped video's subtitles stay on screen.
                     if (vm.settings.subtitlesEnabled) EmbeddedSubtitleLayer(pb, vm.settings, Modifier.align(alignment).size(video))
@@ -1141,7 +1144,7 @@ private fun PlayerChrome(
 }
 
 internal enum class DrawerTab(val label: String) {
-    EPISODES("选集"), COLLECTION("合集"), ROUTES("线路"), CHAPTERS("章节"), QUALITY("画质"), AUDIO_QUALITY("音质"), AUDIO_TRACK("音轨"), SPEED("倍速"), SCALE("画面比例"), SUBTITLES("字幕"), DANMAKU("弹幕"), SKIP("片头片尾"), INTRO("简介"), COMMENTS("评论"), INTERACT("互动"), SLEEP("定时");
+    EPISODES("选集"), COLLECTION("合集"), ROUTES("线路"), CHAPTERS("章节"), QUALITY("画质"), AUDIO_QUALITY("音质"), AUDIO_TRACK("音轨"), SPEED("倍速"), SCALE("画面比例"), ORIENTATION("画面方向"), SUBTITLES("字幕"), DANMAKU("弹幕"), SKIP("片头片尾"), INTRO("简介"), COMMENTS("评论"), INTERACT("互动"), SLEEP("定时");
 
     fun labelFor(source: Mode): String = when {
         source == Mode.XIMALAYA && this == ROUTES -> "选集区间"
@@ -1220,6 +1223,7 @@ internal fun drawerTabs(
     if (s.audioTracks.size > 1 || embeddedAudioTracks.size > 1) add(DrawerTab.AUDIO_TRACK)
     if (!s.isLive) add(DrawerTab.SPEED)
     if (!touch && !s.isLive && s.source != Mode.XIMALAYA && s.source.id != "radio") add(DrawerTab.SCALE)
+    if (s.source != Mode.XIMALAYA && s.source.id != "radio") add(DrawerTab.ORIENTATION)
     if (s.subtitles.isNotEmpty() || embeddedSubtitles) add(DrawerTab.SUBTITLES)
     if (s.danmaku.supported) add(DrawerTab.DANMAKU)
     if (s.hasSkip || s.canSetSkip) add(DrawerTab.SKIP)
@@ -1566,6 +1570,8 @@ private fun BottomDrawer(
                 else -> -1
             }
             val playingFocus = remember { FocusRequester() }
+            val orientationContext = LocalContext.current
+            val orientation by VideoOrientationStore.remember()
             fun focusPlaying(i: Int) = if (isTv && i == playing) Modifier.focusRequester(playingFocus) else Modifier
             LazyRow(
                 state = rememberLazyListState(initialFirstVisibleItemIndex = playing.coerceAtLeast(0)),
@@ -1588,6 +1594,21 @@ private fun BottomDrawer(
                     }
                     DrawerTab.SCALE -> items(VideoScaleMode.entries) { mode ->
                         PillButton(mode.label, { vm.chooseTvLongVideoScale(mode); picked() }, selected = vm.tvLongVideoScale == mode)
+                    }
+                    DrawerTab.ORIENTATION -> {
+                        items(VideoRotation.entries) { rotation ->
+                            PillButton(rotation.label, {
+                                VideoOrientationStore.set(orientationContext, orientation.copy(rotation = rotation))
+                                picked()
+                            }, selected = orientation.rotation == rotation)
+                        }
+                        item { Spacer(Modifier.width(12.dp)) }
+                        items(VideoMirror.entries) { mirror ->
+                            PillButton(mirror.label, {
+                                VideoOrientationStore.set(orientationContext, orientation.copy(mirror = mirror))
+                                picked()
+                            }, selected = orientation.mirror == mirror)
+                        }
                     }
                     DrawerTab.SUBTITLES -> {
                         item { PillButton("关闭", { vm.chooseSubtitle(null) }, selected = pb.subtitleId == null) }
