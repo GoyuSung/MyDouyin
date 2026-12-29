@@ -3145,9 +3145,10 @@ const (
 )
 
 type commentRow struct {
-	kind commentRowKind
-	ci   int
-	ri   int
+	kind  commentRowKind
+	ci    int
+	ri    int
+	depth int // nesting depth of a rowReply within its root's replies
 }
 
 // sheet is the comments of the current video, loaded a page at a time.

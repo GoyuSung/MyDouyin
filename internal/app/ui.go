@@ -6133,8 +6133,12 @@ func (a *app) commentList(c *ui.Context, sh *sheet) {
 				if !a.isTikTok() {
 					n = th.visibleReplies()
 				}
-				for j := range n {
-					sh.rows = append(sh.rows, commentRow{kind: rowReply, ci: i, ri: j})
+				// Nest replies by reply_to_reply_id in place: every other reader
+				// of th.items indexes the same visible prefix.
+				ordered, depths := orderReplyTree(th.items[:n])
+				copy(th.items[:n], ordered)
+				for j, depth := range depths {
+					sh.rows = append(sh.rows, commentRow{kind: rowReply, ci: i, ri: j, depth: depth})
 				}
 			}
 			sh.rows = append(sh.rows, commentRow{kind: rowReplyActions, ci: i})
@@ -6201,7 +6205,8 @@ func (a *app) commentList(c *ui.Context, sh *sheet) {
 				cm := sh.items[r.ci]
 				th := sh.threads[cm.ID]
 				rep := th.items[r.ri]
-				ui.Row(c).Background(sh.commentRowColor(i, rep.ID)).Padding(8, cmPadX, 0, cmReplyIndent).Gap(10).AlignItems(ui.Start).Children(func() {
+				indent := cmReplyIndent + float32(min(r.depth, 4))*14
+				ui.Row(c).Background(sh.commentRowColor(i, rep.ID)).Padding(8, cmPadX, 0, indent).Gap(10).AlignItems(ui.Start).Children(func() {
 					a.commentAvatar(c, rep, cmReplyAvatar)
 					ui.Column(c).Gap(4).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 						a.commentText(c, sh, rep, captionText, true, cm.ID)
