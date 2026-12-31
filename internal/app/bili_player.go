@@ -3029,7 +3029,7 @@ func (a *app) biliControls(c *ui.Context, bp *biliPlayer, at, dur time.Duration,
 				a.biliToggleTheater(bw)
 			}
 			if show[biliBarRotate] {
-				rotation.button(c, canRotate)
+				rotation.button(c, rotateBarButton{key: "rotate-video"}, canRotate)
 			}
 			if iconButton(c.Key("bili-full"), onOff(full, iconShrink, iconExpand), 16, white, onOff(full, "退出全屏", "全屏")).Clicked() {
 				a.biliToggleFullScreen(bw)

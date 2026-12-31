@@ -1027,6 +1027,16 @@ func (a *app) liveKeys(c *ui.Context) {
 			a.liveReloadCell(l.focusedSlot)
 		}
 	})
+	c.OnShortcut(liveRotateKey.mods, liveRotateKey.key, func() {
+		if !c.ShortcutRepeated() && a.livePlaying() && !a.pipOn {
+			a.liveRotateCell(l.cells[l.focusedPlaySlot()])
+		}
+	})
+	c.OnShortcut(liveResetRotationKey.mods, liveResetRotationKey.key, func() {
+		if !c.ShortcutRepeated() && a.livePlaying() && !a.pipOn {
+			a.liveResetCellRotation(l.cells[l.focusedPlaySlot()])
+		}
+	})
 	c.OnShortcut(0, ui.KeyTab, func() {
 		if !c.ShortcutRepeated() {
 			vis := l.layout.visibleCount()

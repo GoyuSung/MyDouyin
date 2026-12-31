@@ -2810,6 +2810,15 @@ func (a *app) liveCellBar(c *ui.Context, l *liveApp, cell *liveCell, paneKey str
 					cell.videoFit = onOff(cell.isCover(), "contain", "cover")
 				}
 			}
+			// Same one-click 90° rotation as the main player's bar, bound to this
+			// cell's own rotation; the right-click menu keeps every direction.
+			if !inPip && w >= 280 {
+				cell.rotation.button(c, rotateBarButton{
+					key:      paneKey + "-rotate",
+					hint:     " · " + liveRotateKey.label(),
+					onChange: func() { l.focusCell(cell) },
+				}, true)
+			}
 			if lw == nil && w >= 260 && iconButton(c.Key(paneKey+"-pip"), iconPip, 15, onOff(inPip, vid.accent, white), onOff(inPip, "关闭小窗", "小窗 (P)")).Clicked() {
 				a.liveTogglePip(slotIdx)
 			}
@@ -2961,13 +2970,44 @@ func (a *app) liveStreamMenu(m *ui.Menu, cell *liveCell) {
 	}
 }
 
+// MyLive uses R to reload a stream, so its rotation keys shift to the
+// Shift layer: Shift+R matches the bar button's one-click 90°, Alt+Shift+R
+// resets, mirroring the main player's R / Shift+R pair.
+var (
+	liveRotateKey        = keyCombo{ui.Shift, ui.KeyR}
+	liveResetRotationKey = keyCombo{ui.Alt | ui.Shift, ui.KeyR}
+)
+
+func (a *app) liveRotateCell(cell *liveCell) {
+	if cell == nil {
+		return
+	}
+	cell.rotation.change(func(o *orientation) { o.turn(1) })
+	a.ml.focusCell(cell)
+}
+
+func (a *app) liveResetCellRotation(cell *liveCell) {
+	if cell == nil {
+		return
+	}
+	cell.rotation.change((*orientation).reset)
+	a.ml.focusCell(cell)
+}
+
 func liveOrientationSubmenu(m *ui.Menu, cell *liveCell) {
 	if cell == nil || !cell.hasRoom() {
 		return
 	}
 	m.Submenu(tl("镜像与旋转"), func(m *ui.Menu) {
 		for _, o := range orientChoices {
-			if m.Item(tl(o.label)).Chosen() {
+			item := m.Item(tl(o.label))
+			switch o.label {
+			case "顺时针旋转 90°":
+				item.Shortcut(liveRotateKey.mods, liveRotateKey.key)
+			case "恢复默认方向":
+				item.Shortcut(liveResetRotationKey.mods, liveResetRotationKey.key)
+			}
+			if item.Chosen() {
 				cell.rotation.show(rotationTarget{item: cell}, cell.pl.vp)
 				o.do(&cell.rotation.orientation)
 			}
